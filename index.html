@@ -422,9 +422,9 @@ button:disabled {
   }
 }
 
-@media (max-width: 410px) {
+@media (max-width: 480px) {
   .mode-static-pill {
-    display: none;
+    display: none !important;
   }
 }
 
@@ -2643,7 +2643,7 @@ button:disabled {
     s = s.replace(/\[هذا التركيب\]/g, PLACEHOLDER_TOKEN);
 
     s = s.replace(
-      /(\(?[A-Za-z0-9][A-Za-z0-9\s.,/&+\-–—'’→#:%()]*[A-Za-z0-9)%!.]\)?|[A-Za-z]{2,})/g,
+      /(\(?[A-Za-z0-9](?:&amp;|[A-Za-z0-9\s.,/+\-–—'’→#:%()])*[A-Za-z0-9)%!.]\)?|[A-Za-z]{2,})/g,
       (match) => {
         if (!/[A-Za-z]/.test(match) && !/%/.test(match)) {
           return `<bdi dir="ltr" class="en-term">${match}</bdi>`;
