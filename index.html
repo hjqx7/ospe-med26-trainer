@@ -2897,11 +2897,11 @@ button:disabled {
         if (state.streak.current > state.streak.best) state.streak.best = state.streak.current;
         item.countedPerfect = true;
       }
-      if (item.autoAddedMistake) {
-        const mIdx = state.mistakes.indexOf(sid);
-        if (mIdx >= 0) state.mistakes.splice(mIdx, 1);
-        item.autoAddedMistake = false;
+      const mIdx = state.mistakes.indexOf(sid);
+      if (mIdx >= 0) {
+        state.mistakes.splice(mIdx, 1);
       }
+      item.autoAddedMistake = false;
     } else {
       prev.mastered = false;
       state.streak.current = 0;
@@ -2914,7 +2914,7 @@ button:disabled {
     persistState();
   }
 
-  function startSession({ mode, title, stations, timedSeconds = 0, tracksProgress = true }) {
+  function startSession({ mode, title, stations, timedSeconds = 0, tracksProgress = true, cumulativeScope = null }) {
     clearSessionTimer();
     clearConfirmArm();
     if (!stations || stations.length === 0) {
@@ -2944,6 +2944,7 @@ button:disabled {
     state.session = {
       mode, // 'goat' | 'mock' | 'all' | 'filtered' | 'mistakes'
       tracksProgress: Boolean(tracksProgress),
+      cumulativeScope: cumulativeScope || null, // 'goat' | 'all-remaining' | null
       title,
       items,
       index: 0,
@@ -3254,10 +3255,23 @@ button:disabled {
       const sess = state.session;
       const item = sess.items[sess.index];
       const total = sess.items.length;
-      const pct = total ? Math.round(((sess.index + (item && item.partBState === "answered" ? 1 : 0)) / total) * 100) : 0;
+      let masteredInScope = 0;
+      if (sess.cumulativeScope === "goat" || sess.cumulativeScope === "all-remaining") {
+        const sessionIdSet = new Set(sess.items.map((it) => it.station.id));
+        masteredInScope = STATIONS.filter((s) => {
+          if (isIgnored(s.id) || sessionIdSet.has(s.id)) return false;
+          if (sess.cumulativeScope === "goat" && !s.is_goat) return false;
+          return isMastered(s.id);
+        }).length;
+      }
+      const displayCurrent = masteredInScope + sess.index + 1;
+      const displayTotal = masteredInScope + total;
+      const pct = displayTotal
+        ? Math.round(((masteredInScope + sess.index + (item && item.partBState === "answered" ? 1 : 0)) / displayTotal) * 100)
+        : 0;
       progressHtml = `
         <div class="nav-progress-group">
-          <span class="nav-counter" dir="ltr">${sess.index + 1} / ${total}</span>
+          <span class="nav-counter" dir="ltr">${displayCurrent} / ${displayTotal}</span>
           <div class="nav-track"><div class="nav-fill" style="width:${pct}%;"></div></div>
           ${
             sess.timed
@@ -4250,6 +4264,7 @@ button:disabled {
         const goatActive = STATIONS.filter((s) => s.is_goat && !isIgnored(s.id));
         const rem = buildRemainingStations(goatActive, true);
         let list = rem.list;
+        const isRemainingRun = list.length > 0;
         if (!list.length && goatActive.length) {
           list = shuffle(goatActive);
           showToast("أتممت جميع محطات 🐐 — بدء مراجعة كاملة");
@@ -4257,6 +4272,7 @@ button:disabled {
         startSession({
           mode: "goat",
           tracksProgress: true,
+          cumulativeScope: isRemainingRun ? "goat" : null,
           title: "🐐 أسئلة الإنزيمات والأساسيات",
           stations: list,
           timedSeconds: 0
@@ -4347,6 +4363,7 @@ button:disabled {
         startSession({
           mode: "all",
           tracksProgress: true,
+          cumulativeScope: "all-remaining",
           title: "شامل الـ 92 — الباقي من اللي ما أخذته",
           stations: rem.list,
           timedSeconds: 0
