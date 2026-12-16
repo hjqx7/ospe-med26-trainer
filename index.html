@@ -2255,9 +2255,10 @@ button:disabled {
   // ---------------------------------------------------------------------------
   const WrittenGrader = (() => {
     const CONFUSABLE_GROUPS = [
+      ["biceps", "triceps", "quadriceps"],
       ["abduct", "adduct"],
       ["flex", "exten"],
-      ["medial", "lateral"],
+      ["medial", "lateral", "intermedius"],
       ["superior", "inferior"],
       ["anterior", "posterior"],
       ["superficial", "deep"],
@@ -2266,10 +2267,13 @@ button:disabled {
       ["invert", "evert"],
       ["dorsiflex", "plantarflex"],
       ["major", "minor"],
-      ["longus", "brevis"],
+      ["longus", "brevis", "tertius"],
       ["ulnar", "radial", "median"],
       ["elevat", "depress"],
       ["retract", "protract"],
+      ["supraspinatus", "infraspinatus", "subscapularis"],
+      ["brachialis", "brachioradialis", "coracobrachialis"],
+      ["pectoralis", "temporalis"],
       ["v1", "v2", "v3"],
       ["cn1", "cn2", "cn3", "cn4", "cn5", "cn6", "cn7", "cn8", "cn9", "cn10", "cn11", "cn12"],
       ["semitendinosus", "semimembranosus"],
@@ -2277,6 +2281,7 @@ button:disabled {
       ["oculi", "oris"],
       ["ovale", "rotundum", "spinosum", "magnum", "jugular", "optic"],
       ["tibia", "fibula"],
+      ["tibial", "fibular"],
       ["ilium", "ischium", "pubis"],
       ["sternohyoid", "omohyoid", "thyrohyoid"],
       ["carpi", "digitorum", "hallucis", "indicis", "pollicis", "minimi"],
@@ -2359,6 +2364,9 @@ button:disabled {
       if (t === "profundus" || t === "profunda") return "deep";
       if (/^intern/.test(t)) return "internal";
       if (/^extern/.test(t)) return "external";
+      if (t === "bicep" || t === "biceps") return "biceps";
+      if (t === "tricep" || t === "triceps") return "triceps";
+      if (t === "quadricep" || t === "quadriceps") return "quadriceps";
       if (t === "radialis" || t === "radial") return "radial";
       if (t === "ulnaris" || t === "ulnar") return "ulnar";
       if (t === "peroneus" || t === "peroneal" || t === "fibularis" || t === "fibular") return "fibular";
@@ -2447,7 +2455,7 @@ button:disabled {
       return out;
     }
 
-    function hasPolarityConflict(userTokens, targetTokens) {
+    function hasPolarityConflict(userTokens, targetTokens, modelTokens) {
       for (const div of ["v1", "v2", "v3"]) {
         if (userTokens.includes(div) && !targetTokens.includes(div)) {
           return true;
@@ -2458,6 +2466,15 @@ button:disabled {
         const gIdx = PROTECTED_MAP[ut];
         const targetInSameGroup = targetTokens.filter((tt) => PROTECTED_MAP[tt] === gIdx);
         if (targetInSameGroup.length > 0 && !targetInSameGroup.includes(ut)) {
+          // Allow dual-joint / multi-action opposing terms (e.g. Rectus femoris: extends knee & flexes hip)
+          // ONLY when the station's own model answer legitimately includes BOTH terms from this group!
+          if (
+            modelTokens &&
+            modelTokens.includes(ut) &&
+            targetInSameGroup.every((tt) => modelTokens.includes(tt))
+          ) {
+            continue;
+          }
           return true;
         }
       }
@@ -2497,9 +2514,9 @@ button:disabled {
       return true;
     }
 
-    function matchCandidate(userTokens, targetTokens) {
+    function matchCandidate(userTokens, targetTokens, modelTokens) {
       if (!userTokens.length || !targetTokens.length) return false;
-      if (hasPolarityConflict(userTokens, targetTokens)) return false;
+      if (hasPolarityConflict(userTokens, targetTokens, modelTokens)) return false;
 
       const allMatched = targetTokens.every((tt) => userTokens.some((ut) => tokenMatches(ut, tt)));
       if (allMatched) return true;
@@ -2518,13 +2535,16 @@ button:disabled {
       const userTokens = normalizePhrase(raw, opts);
       if (!userTokens.length) return { ok: false, matched: null, reason: "empty" };
 
+      const modelSource = opts.modelText || (Array.isArray(acceptedList) && acceptedList[0]) || "";
+      const modelTokens = modelSource ? normalizePhrase(modelSource, opts) : null;
+
       for (const acc of acceptedList) {
         const targetTokens = normalizePhrase(acc, opts);
         if (!targetTokens.length) continue;
         if (opts.excludeNormalized && targetTokens.join(" ") === opts.excludeNormalized) {
           continue;
         }
-        if (matchCandidate(userTokens, targetTokens)) {
+        if (matchCandidate(userTokens, targetTokens, modelTokens)) {
           return { ok: true, matched: acc, matchedNorm: targetTokens.join(" ") };
         }
       }
@@ -3115,7 +3135,8 @@ button:disabled {
       const res = isDuplicateInput
         ? { ok: false, matched: null, matchedNorm: null }
         : WrittenGrader.grade(val, fld.accepted || [], {
-            excludeNormalized: isNerveSecond ? firstMatchedNorm : null
+            excludeNormalized: isNerveSecond ? firstMatchedNorm : null,
+            modelText: fld.model || ""
           });
       let dupWarn = isDuplicateInput;
       if (!res.ok && !dupWarn && isNerveSecond) {
