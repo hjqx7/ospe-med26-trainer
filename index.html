@@ -269,7 +269,7 @@ button:disabled {
 
 .timer-badge.urgent {
   background: var(--err-bg);
-  border-color: var(--err-border);
+  border-color: var(--err-solid);
   color: var(--err-text);
 }
 
@@ -2245,6 +2245,39 @@ button:disabled {
   color: var(--text);
 }
 
+.override-btn.credited,
+.override-btn.credited:disabled {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-text);
+  opacity: 0.92;
+  cursor: default;
+}
+
+.results-filter-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.results-empty-ok {
+  padding: 20px 14px;
+  border-radius: var(--radius-md);
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  color: var(--ok-text);
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+.btn-secondary.copied {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-text);
+}
+
 /* --------------------------------------------------------------------------
    Lightbox & Toast & Footer
    -------------------------------------------------------------------------- */
@@ -2857,7 +2890,8 @@ button:disabled {
     chevronUp: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`,
     shuffle: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`,
     rotateCcw: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`,
-    fileText: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`
+    fileText: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`,
+    copy: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`
   };
 
   // ---------------------------------------------------------------------------
@@ -2952,6 +2986,9 @@ button:disabled {
     explorerShuffle: true,
 
     mockStyle: "hall", // 'hall' (كأنك فالقاعة) | 'timed' (تدريب بمؤقت)
+    resultsFilter: "all", // 'all' | 'wrong'
+    copiedSummary: false,
+    copyTimerId: null,
 
     sharedTab: "nerves", // 'nerves' | 'actions'
     sharedQuery: "",
@@ -3241,7 +3278,7 @@ button:disabled {
     const txt = formatMMSS(rem);
     els.forEach((el) => {
       el.innerHTML = `${ICONS.timer}<span dir="ltr">${txt}</span>`;
-      if (rem <= 180) el.classList.add("urgent");
+      if (rem <= 120) el.classList.add("urgent");
       else el.classList.remove("urgent");
     });
   }
@@ -3373,9 +3410,71 @@ button:disabled {
       state.mockHistory = state.mockHistory.slice(0, 10);
       persistState();
     }
+    state.resultsFilter = "all";
+    state.copiedSummary = false;
     state.view = "results";
     window.scrollTo({ top: 0, behavior: "smooth" });
     render();
+  }
+
+  function buildResultsSummaryText() {
+    const sess = state.session;
+    if (!sess) return "";
+    const stats = computeSessionScore(sess);
+    const pct = stats.max > 0 ? Math.round((stats.earned / stats.max) * 100) : 0;
+    const elapsedSec = sess.finishedAt ? Math.round((sess.finishedAt - sess.startedAt) / 1000) : 0;
+    const lines = [
+      `OSPE MED26 — ${sess.title}`,
+      `الدرجة: ${fmtPts(stats.earned)} / ${fmtPts(stats.max)} (${pct}%) | Part A: ${fmtPts(stats.partAEarned)} | Part B: ${fmtPts(stats.partBEarned)}`,
+      `الوقت: ${formatMMSS(elapsedSec)}`
+    ];
+    if (stats.wrongItems.length > 0) {
+      lines.push(`المحطات الخاطئة المتبقية (${stats.wrongItems.length}):`);
+      stats.wrongItems.forEach((w) => {
+        const st = w.item.station;
+        lines.push(`- #${st.id} ${st.title} (${fmtPts(w.pts)} / 1.0)`);
+      });
+    } else {
+      lines.push("المحطات الخاطئة المتبقية: لا توجد أخطاء ✓");
+    }
+    return lines.join("\n");
+  }
+
+  function copyResultsSummary() {
+    const text = buildResultsSummaryText();
+    if (!text) return;
+    const markCopied = () => {
+      state.copiedSummary = true;
+      showToast("تم نسخ ملخص النتيجة ✓");
+      render();
+      if (state.copyTimerId) clearTimeout(state.copyTimerId);
+      state.copyTimerId = setTimeout(() => {
+        state.copiedSummary = false;
+        state.copyTimerId = null;
+        if (state.view === "results") render();
+      }, 2500);
+    };
+
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (_) {}
+      markCopied();
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(text).then(markCopied, fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -3681,7 +3780,7 @@ button:disabled {
           <div class="nav-track"><div class="nav-fill" style="width:${pct}%;"></div></div>
           ${
             sess.timed
-              ? `<span class="timer-badge ${sess.remainingSeconds <= 180 ? "urgent" : ""}" id="session-timer-pill" data-timer-display>
+              ? `<span class="timer-badge ${sess.remainingSeconds <= 120 ? "urgent" : ""}" id="session-timer-pill" data-timer-display>
                    ${ICONS.timer}<span dir="ltr">${formatMMSS(sess.remainingSeconds)}</span>
                  </span>`
               : ""
@@ -4794,6 +4893,11 @@ button:disabled {
       .join("");
 
     const wrongCount = stats.wrongItems.length;
+    const indexedItems = sess.items.map((it, idx) => ({ it, idx, pts: getItemPoints(it) }));
+    const visibleItems =
+      state.resultsFilter === "wrong"
+        ? indexedItems.filter((x) => x.pts < 0.99)
+        : indexedItems;
 
     return `
       <div class="view-fade" style="display:flex;flex-direction:column;gap:16px;">
@@ -4816,6 +4920,10 @@ button:disabled {
                 ? `<button class="btn-primary" data-action="review-session-wrong"><span>راجع أخطاء الجلسة (${wrongCount})</span>${ICONS.arrowLeft}</button>`
                 : ""
             }
+            <button type="button" class="btn-secondary ${state.copiedSummary ? "copied" : ""}" id="btn-copy-summary" data-action="copy-results-summary">
+              ${state.copiedSummary ? ICONS.check : ICONS.copy}
+              <span>${state.copiedSummary ? "تم النسخ ✓" : "نسخ ملخص النتيجة"}</span>
+            </button>
             ${
               sess.mode === "mock"
                 ? `<button class="btn-secondary" data-action="start-mock">محاكاة مقالية جديدة</button>`
@@ -4831,61 +4939,86 @@ button:disabled {
         </section>
 
         <section class="card explorer-card">
-          <div class="section-bar"><h3 class="section-heading">تفصيل المحطات ومراجعة الإجابات (${sess.items.length})</h3></div>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            ${sess.items
-              .map((it, idx) => {
-                const pts = getItemPoints(it);
-                const cls = pts >= 0.99 ? "full" : pts > 0 ? "half" : "zero";
-                const aOk = it.partAPoints >= 0.5;
-                const fields = it.station.part_b_fields || [];
-                const detailHtml = sess.examHall
-                  ? `<div class="hall-review-details">
-                       <div class="hall-ans-row ${aOk ? "ok" : "err"}">
-                         <div class="hall-ans-head">
-                           <span><strong>Part A:</strong> ${aOk ? `${ICONS.check} (+0.5)` : `${ICONS.cross} (0.0)`}${it.partAOverride ? " — معتمدة" : ""}</span>
-                           ${!aOk ? `<button type="button" class="override-btn" data-action="results-override-a" data-idx="${idx}">احتسبها صح ✓</button>` : ""}
-                         </div>
-                         <div class="hall-ans-line"><span>إجابتك:</span> <bdi dir="ltr">${escHtml(it.partAInput || "—")}</bdi></div>
-                         <div class="hall-ans-line"><span>النموذجية:</span> <bdi dir="ltr"><strong>${escHtml(it.station.title)}</strong></bdi></div>
-                       </div>
-                       ${fields
-                         .map((fld, fIdx) => {
-                           const r = (it.partBResults && it.partBResults[fIdx]) || { ok: false, override: false };
-                           return `
-                             <div class="hall-ans-row ${r.ok ? "ok" : "err"}">
+          <div class="section-bar" style="flex-wrap:wrap;">
+            <h3 class="section-heading">تفصيل المحطات ومراجعة الإجابات</h3>
+            <div class="results-filter-bar" role="group" aria-label="فلتر مراجعة المحطات">
+              <button type="button" class="fpill ${state.resultsFilter === "all" ? "active" : ""}" id="btn-results-filter-all" data-action="set-results-filter" data-filter="all">
+                <span>الكل</span>
+                <span class="fpill-num" dir="ltr">${sess.items.length}</span>
+              </button>
+              <button type="button" class="fpill ${state.resultsFilter === "wrong" ? "active" : ""}" id="btn-results-filter-wrong" data-action="set-results-filter" data-filter="wrong">
+                <span>الأخطاء فقط</span>
+                <span class="fpill-num" dir="ltr">${wrongCount}</span>
+              </button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;" id="results-stations-list">
+            ${
+              visibleItems.length === 0
+                ? `<div class="results-empty-ok" id="results-no-mistakes-msg">لا توجد أخطاء متبقية ✓</div>`
+                : visibleItems
+                    .map(({ it, idx, pts }) => {
+                      const cls = pts >= 0.99 ? "full" : pts > 0 ? "half" : "zero";
+                      const aOk = it.partAPoints >= 0.5;
+                      const fields = it.station.part_b_fields || [];
+                      const partAOvrBtn = !aOk
+                        ? `<button type="button" class="override-btn" data-action="results-override-a" data-idx="${idx}">احتسبها صح ✓</button>`
+                        : it.partAOverride
+                        ? `<button type="button" class="override-btn credited" disabled>تم الاحتساب ✓</button>`
+                        : "";
+                      const detailHtml = sess.examHall
+                        ? `<div class="hall-review-details">
+                             <div class="hall-ans-row ${aOk ? "ok" : "err"}">
                                <div class="hall-ans-head">
-                                 <span><strong>${escHtml(fld.label)}:</strong> ${r.ok ? `${ICONS.check} (+${fld.weight})` : `${ICONS.cross} (0)`}${r.override ? " — معتمدة" : ""}</span>
-                                 ${!r.ok ? `<button type="button" class="override-btn" data-action="results-override-b" data-idx="${idx}" data-bidx="${fIdx}">احتسبها صح ✓</button>` : ""}
+                                 <span><strong>Part A:</strong> ${aOk ? `${ICONS.check} (+0.5)` : `${ICONS.cross} (0.0)`}</span>
+                                 ${partAOvrBtn}
                                </div>
-                               <div class="hall-ans-line"><span>إجابتك:</span> <bdi dir="ltr">${escHtml((it.partBInputs && it.partBInputs[fIdx]) || "—")}</bdi></div>
-                               <div class="hall-ans-line"><span>النموذجية:</span> <bdi dir="ltr"><strong>${escHtml(fld.model)}</strong></bdi></div>
+                               <div class="hall-ans-line"><span>إجابتك:</span> <bdi dir="ltr">${escHtml(it.partAInput || "—")}</bdi></div>
+                               <div class="hall-ans-line"><span>النموذجية:</span> <bdi dir="ltr"><strong>${escHtml(it.station.title)}</strong></bdi></div>
                              </div>
-                           `;
-                         })
-                         .join("")}
-                     </div>`
-                  : "";
-                return `
-                  <div class="review-row ${sess.examHall ? "review-row-col" : ""}">
-                    <div class="review-row-head">
-                      <div style="min-width:0;">
-                        <div style="font-family:var(--font-en);direction:ltr;text-align:left;font-weight:700;font-size:0.86rem;">
-                          Station ${idx + 1}: ${escHtml(it.station.title)}
+                             ${fields
+                               .map((fld, fIdx) => {
+                                 const r = (it.partBResults && it.partBResults[fIdx]) || { ok: false, override: false };
+                                 const partBOvrBtn = !r.ok
+                                   ? `<button type="button" class="override-btn" data-action="results-override-b" data-idx="${idx}" data-bidx="${fIdx}">احتسبها صح ✓</button>`
+                                   : r.override
+                                   ? `<button type="button" class="override-btn credited" disabled>تم الاحتساب ✓</button>`
+                                   : "";
+                                 return `
+                                   <div class="hall-ans-row ${r.ok ? "ok" : "err"}">
+                                     <div class="hall-ans-head">
+                                       <span><strong>${escHtml(fld.label)}:</strong> ${r.ok ? `${ICONS.check} (+${fld.weight})` : `${ICONS.cross} (0)`}</span>
+                                       ${partBOvrBtn}
+                                     </div>
+                                     <div class="hall-ans-line"><span>إجابتك:</span> <bdi dir="ltr">${escHtml((it.partBInputs && it.partBInputs[fIdx]) || "—")}</bdi></div>
+                                     <div class="hall-ans-line"><span>النموذجية:</span> <bdi dir="ltr"><strong>${escHtml(fld.model)}</strong></bdi></div>
+                                   </div>
+                                 `;
+                               })
+                               .join("")}
+                           </div>`
+                        : "";
+                      return `
+                        <div class="review-row ${sess.examHall ? "review-row-col" : ""}">
+                          <div class="review-row-head">
+                            <div style="min-width:0;">
+                              <div style="font-family:var(--font-en);direction:ltr;text-align:left;font-weight:700;font-size:0.86rem;">
+                                Station ${idx + 1}: ${escHtml(it.station.title)}
+                              </div>
+                              <div style="font-size:0.74rem;color:var(--text-3);display:flex;gap:8px;flex-wrap:wrap;">
+                                <span>${CAT_AR[it.station.category]} (<bdi dir="ltr">${it.station.category}</bdi>)</span>
+                                <span dir="ltr">Ref: Station #${it.station.base_id} — p. ${it.station.page}</span>
+                                <span dir="ltr">A: ${fmtPts(it.partAPoints)} | B: ${fmtPts(it.partBPoints)}</span>
+                              </div>
+                            </div>
+                            <span class="score-tag ${cls}" dir="ltr">${fmtPts(pts)}</span>
+                          </div>
+                          ${detailHtml}
                         </div>
-                        <div style="font-size:0.74rem;color:var(--text-3);display:flex;gap:8px;flex-wrap:wrap;">
-                          <span>${CAT_AR[it.station.category]} (<bdi dir="ltr">${it.station.category}</bdi>)</span>
-                          <span dir="ltr">Ref: Station #${it.station.base_id} — p. ${it.station.page}</span>
-                          <span dir="ltr">A: ${fmtPts(it.partAPoints)} | B: ${fmtPts(it.partBPoints)}</span>
-                        </div>
-                      </div>
-                      <span class="score-tag ${cls}" dir="ltr">${fmtPts(pts)}</span>
-                    </div>
-                    ${detailHtml}
-                  </div>
-                `;
-              })
-              .join("")}
+                      `;
+                    })
+                    .join("")
+            }
           </div>
         </section>
       </div>
@@ -5058,6 +5191,20 @@ button:disabled {
           Number(target.getAttribute("data-idx")),
           Number(target.getAttribute("data-bidx"))
         );
+        break;
+      }
+
+      case "set-results-filter": {
+        const f = target.getAttribute("data-filter");
+        if (f === "all" || f === "wrong") {
+          state.resultsFilter = f;
+          render();
+        }
+        break;
+      }
+
+      case "copy-results-summary": {
+        copyResultsSummary();
         break;
       }
 
