@@ -3221,6 +3221,7 @@ button:disabled {
     state.session = {
       mode, // 'goat' | 'mock' | 'all' | 'filtered' | 'mistakes'
       examHall: Boolean(examHall),
+      perStationTimer: Boolean(examHall && timedSeconds > 0),
       hallGraded: false,
       tracksProgress: Boolean(tracksProgress),
       cumulativeScope: cumulativeScope || null, // 'goat' | 'all-remaining' | null
@@ -3244,8 +3245,12 @@ button:disabled {
         state.session.remainingSeconds -= 1;
         updateTimerDOM();
         if (state.session.remainingSeconds <= 0) {
-          state.session.timedOut = true;
-          finishSession();
+          if (state.session.perStationTimer) {
+            advanceExamHallStation(true);
+          } else {
+            state.session.timedOut = true;
+            finishSession();
+          }
         }
       }, 1000);
     }
@@ -3271,14 +3276,37 @@ button:disabled {
     }, 50);
   }
 
+  function isTimerUrgent(sess) {
+    if (!sess || !sess.timed) return false;
+    return sess.perStationTimer ? sess.remainingSeconds <= 20 : sess.remainingSeconds <= 120;
+  }
+
+  function advanceExamHallStation(fromTimeout = false) {
+    if (!state.session || !state.session.examHall) return;
+    saveCurrentHallInputs();
+    if (state.session.index < state.session.items.length - 1) {
+      state.session.index += 1;
+      if (state.session.perStationTimer) {
+        state.session.remainingSeconds = state.session.totalSeconds; // Reset to 02:00 (120s) for new station!
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      render();
+      focusFirstInput();
+    } else {
+      if (fromTimeout) state.session.timedOut = true;
+      finishSession();
+    }
+  }
+
   function updateTimerDOM() {
     const els = document.querySelectorAll("[data-timer-display]");
     if (!state.session || !els.length) return;
     const rem = state.session.remainingSeconds;
     const txt = formatMMSS(rem);
+    const urgent = isTimerUrgent(state.session);
     els.forEach((el) => {
       el.innerHTML = `${ICONS.timer}<span dir="ltr">${txt}</span>`;
-      if (rem <= 120) el.classList.add("urgent");
+      if (urgent) el.classList.add("urgent");
       else el.classList.remove("urgent");
     });
   }
@@ -3780,7 +3808,7 @@ button:disabled {
           <div class="nav-track"><div class="nav-fill" style="width:${pct}%;"></div></div>
           ${
             sess.timed
-              ? `<span class="timer-badge ${sess.remainingSeconds <= 120 ? "urgent" : ""}" id="session-timer-pill" data-timer-display>
+              ? `<span class="timer-badge ${isTimerUrgent(sess) ? "urgent" : ""}" id="session-timer-pill" data-timer-display>
                    ${ICONS.timer}<span dir="ltr">${formatMMSS(sess.remainingSeconds)}</span>
                  </span>`
               : ""
@@ -4416,10 +4444,10 @@ button:disabled {
                   <span class="mock-opt-radio ${isHall ? "checked" : ""}" aria-hidden="true"></span>
                   <span class="mock-opt-title">كأنك فالقاعة</span>
                 </div>
-                <span class="badge cat">محاكاة حقيقية 100%</span>
+                <span class="badge cat" dir="ltr">02:00 / محطة • اتجاه واحد</span>
               </div>
               <p class="mock-opt-desc">
-                بدون إظهار الإجابات النموذجية وبدون تصحيح فوري وبدون تلميحات أو بطاقة مراجعة أثناء الحل؛ تكتب إجابات <bdi dir="ltr">Part A</bdi> و<bdi dir="ltr">Part B</bdi> وتنتقل للمحطة التالية حتى نهاية الاختبار أو انتهاء الـ 20 دقيقة، ثم يظهر التقرير النهائي الكامل مع تحديث الإنجاز وبنك الأخطاء.
+                محاكاة حقيقية 100% بمؤقت مستقل دقيقتين (<bdi dir="ltr">02:00</bdi>) لكل محطة وبدون رجوع للمحطات السابقة وبدون تلميحات أو تصحيح فوري؛ عند الانتقال أو انتهاء الدقيقتين تنتقل مباشرة للمحطة التالية حتى نهاية الـ 10 محطات ليظهر التقرير النهائي الكامل.
               </p>
             </button>
 
@@ -4437,7 +4465,7 @@ button:disabled {
                   <span class="mock-opt-radio ${isTimed ? "checked" : ""}" aria-hidden="true"></span>
                   <span class="mock-opt-title">تدريب بمؤقت</span>
                 </div>
-                <span class="badge">تصحيح فوري + تلميحات</span>
+                <span class="badge" dir="ltr">20:00 إجمالية • تصحيح فوري</span>
               </div>
               <p class="mock-opt-desc">
                 نفس وضع محاكاة الاختبار الحالي بمؤقت 20 دقيقة مع التصحيح الفوري والتلميحات وكشف الإجابة بعد كل محطة، مع احتساب الإنجاز التراكمي وإضافة الأخطاء تلقائياً.
@@ -4635,13 +4663,6 @@ button:disabled {
             </section>
 
             <div class="hall-nav-bar">
-              ${
-                sess.index > 0
-                  ? `<button type="button" class="btn-secondary" id="btn-hall-prev" data-action="hall-prev">
-                       <span>المحطة السابقة</span>
-                     </button>`
-                  : ""
-              }
               <button type="submit" class="btn-primary" id="btn-hall-next" style="flex:1;">
                 <span>${isLast ? "تسليم الاختبار وعرض النتيجة" : "المحطة التالية"}</span>
                 ${ICONS.arrowLeft}
@@ -4902,7 +4923,7 @@ button:disabled {
     return `
       <div class="view-fade" style="display:flex;flex-direction:column;gap:16px;">
         <section class="card results-summary">
-          ${sess.timedOut ? `<span class="score-tag zero">انتهى وقت المحاكاة (20:00)</span>` : ""}
+          ${sess.timedOut ? `<span class="score-tag zero">${sess.perStationTimer ? "انتهى وقت المحطة الأخيرة (02:00)" : "انتهى وقت المحاكاة (20:00)"}</span>` : ""}
           <div class="results-score" dir="ltr">${fmtPts(stats.earned)} / ${fmtPts(stats.max)}</div>
           <div style="font-size:1rem;font-weight:700;color:var(--accent-text);">${headline}</div>
           <div class="metrics-row" style="justify-content:center;border-top:none;padding-top:4px;margin-top:0;">
@@ -5078,16 +5099,7 @@ button:disabled {
     if (which === "part-a") submitPartAWritten();
     else if (which === "part-b") submitPartBWritten();
     else if (which === "exam-hall") {
-      if (!state.session || !state.session.examHall) return;
-      saveCurrentHallInputs();
-      if (state.session.index < state.session.items.length - 1) {
-        state.session.index += 1;
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        render();
-        focusFirstInput();
-      } else {
-        finishSession();
-      }
+      advanceExamHallStation(false);
     }
   });
 
@@ -5157,21 +5169,11 @@ button:disabled {
           examHall: isHall,
           tracksProgress: true,
           title: isHall
-            ? "محاكاة الاختبار — كأنك فالقاعة (20 دقيقة)"
+            ? "محاكاة الاختبار — كأنك فالقاعة (02:00 لكل محطة)"
             : "محاكاة الاختبار — تدريب بمؤقت (20 دقيقة)",
           stations: mockList,
-          timedSeconds: 20 * 60
+          timedSeconds: isHall ? 2 * 60 : 20 * 60
         });
-        break;
-      }
-
-      case "hall-prev": {
-        if (!state.session || !state.session.examHall || state.session.index <= 0) break;
-        saveCurrentHallInputs();
-        state.session.index -= 1;
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        render();
-        focusFirstInput();
         break;
       }
 
