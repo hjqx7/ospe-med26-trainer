@@ -2055,6 +2055,196 @@ button:disabled {
   border: 1px solid var(--border);
 }
 
+.review-row-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.review-row-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   Mock Exam Setup Screen & Exam Hall ('كأنك فالقاعة') Controls
+   -------------------------------------------------------------------------- */
+.mock-setup-card {
+  padding: 22px 20px;
+}
+
+.mock-duration-banner {
+  padding: 13px 15px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mock-duration-main {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--accent-text);
+}
+
+.mock-duration-sub {
+  font-size: 0.8rem;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.mock-setup-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 660px) {
+  .mock-setup-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.mock-opt-card {
+  width: 100%;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border);
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mock-opt-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.mock-opt-card.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.mock-opt-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mock-opt-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mock-opt-radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mock-opt-radio.checked {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+
+.mock-opt-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.mock-opt-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+
+.mock-setup-actions {
+  margin-top: 18px;
+}
+
+.hall-nav-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hall-review-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.hall-ans-row {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.8rem;
+}
+
+.hall-ans-row.ok {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+
+.hall-ans-row.err {
+  background: var(--err-bg);
+  border-color: var(--err-border);
+}
+
+.hall-ans-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.hall-ans-row.ok .hall-ans-head {
+  color: var(--ok-text);
+}
+
+.hall-ans-row.err .hall-ans-head {
+  color: var(--err-text);
+}
+
+.hall-ans-line {
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.hall-ans-line strong {
+  color: var(--text);
+}
+
 /* --------------------------------------------------------------------------
    Lightbox & Toast & Footer
    -------------------------------------------------------------------------- */
@@ -2761,6 +2951,8 @@ button:disabled {
     explorerCategory: "Bone",
     explorerShuffle: true,
 
+    mockStyle: "hall", // 'hall' (كأنك فالقاعة) | 'timed' (تدريب بمؤقت)
+
     sharedTab: "nerves", // 'nerves' | 'actions'
     sharedQuery: "",
 
@@ -2960,7 +3152,7 @@ button:disabled {
     persistState();
   }
 
-  function startSession({ mode, title, stations, timedSeconds = 0, tracksProgress = true, cumulativeScope = null }) {
+  function startSession({ mode, title, stations, timedSeconds = 0, tracksProgress = true, cumulativeScope = null, examHall = false }) {
     clearSessionTimer();
     clearConfirmArm();
     if (!stations || stations.length === 0) {
@@ -2974,7 +3166,7 @@ button:disabled {
       hintOpen: false,
       reviewOpen: false, // Independent collapsed Review Card (closed by default!)
       partAState: "pending", // 'pending' | 'answered'
-      partBState: "locked",  // 'locked' | 'pending' | 'answered'
+      partBState: examHall ? "pending" : "locked", // Exam Hall unlocks inputs without grading/revealing
       partAInput: "",
       partAAttempts: 0,
       partARetryBanner: false,
@@ -2991,6 +3183,8 @@ button:disabled {
 
     state.session = {
       mode, // 'goat' | 'mock' | 'all' | 'filtered' | 'mistakes'
+      examHall: Boolean(examHall),
+      hallGraded: false,
       tracksProgress: Boolean(tracksProgress),
       cumulativeScope: cumulativeScope || null, // 'goat' | 'all-remaining' | null
       title,
@@ -3086,6 +3280,76 @@ button:disabled {
     };
   }
 
+  function saveCurrentHallInputs() {
+    if (!state.session || !state.session.examHall || state.view !== "session") return;
+    const item = state.session.items[state.session.index];
+    if (!item) return;
+    const aEl = document.getElementById("input-part-a");
+    if (aEl) item.partAInput = aEl.value.trim();
+    const fields = item.station.part_b_fields || [];
+    fields.forEach((_, idx) => {
+      const bEl = document.getElementById(`input-part-b-${idx}`);
+      if (bEl) item.partBInputs[idx] = bEl.value.trim();
+    });
+  }
+
+  function gradeAllExamHallItems(sess) {
+    if (!sess || !sess.examHall || sess.hallGraded) return;
+    saveCurrentHallInputs();
+
+    for (const item of sess.items) {
+      const st = item.station;
+      const valA = String(item.partAInput || "").trim();
+      const isBone = st.category === "Bone";
+      const resA = WrittenGrader.grade(valA, st.part_a_accepted || [st.title], {
+        isBonePartA: isBone
+      });
+      item.partAPoints = resA.ok ? 0.5 : 0;
+      item.partABoneSideMissing =
+        isBone && resA.ok && !/\b(right|left|rt|lt)\b/i.test(valA) && Boolean(st.side_clue);
+      item.partAState = "answered";
+
+      const fields = st.part_b_fields || [];
+      let totalB = 0;
+      let firstMatchedNorm = null;
+      let firstRawInput = "";
+
+      item.partBResults = fields.map((fld, idx) => {
+        const val = String((item.partBInputs && item.partBInputs[idx]) || "").trim();
+        const isNerveSecond = st.category === "Nerve" && idx === 1 && Boolean(firstMatchedNorm);
+        let isDuplicateInput = false;
+        if (isNerveSecond && val && firstRawInput) {
+          const sameForward = WrittenGrader.grade(val, [firstRawInput]).ok;
+          const sameReverse = WrittenGrader.grade(firstRawInput, [val]).ok;
+          if (sameForward || sameReverse) isDuplicateInput = true;
+        }
+        const res = isDuplicateInput
+          ? { ok: false, matched: null, matchedNorm: null }
+          : WrittenGrader.grade(val, fld.accepted || [], {
+              excludeNormalized: isNerveSecond ? firstMatchedNorm : null,
+              modelText: fld.model || ""
+            });
+        let dupWarn = isDuplicateInput;
+        if (!res.ok && !dupWarn && isNerveSecond) {
+          const rawCheck = WrittenGrader.grade(val, fld.accepted || []);
+          if (rawCheck.ok) dupWarn = true;
+        }
+        if (idx === 0 && res.ok) {
+          firstMatchedNorm = res.matchedNorm;
+          firstRawInput = val;
+        }
+        if (res.ok) totalB += fld.weight;
+        return { ok: res.ok, override: false, duplicateWarn: dupWarn };
+      });
+
+      item.partBPoints = Math.round(totalB * 100) / 100;
+      item.partBState = "answered";
+      syncStationOutcome(item);
+    }
+
+    sess.hallGraded = true;
+  }
+
   function finishSession() {
     clearSessionTimer();
     clearConfirmArm();
@@ -3094,6 +3358,9 @@ button:disabled {
       state.view = "home";
       render();
       return;
+    }
+    if (state.session.examHall && !state.session.hallGraded) {
+      gradeAllExamHallItems(state.session);
     }
     state.session.finishedAt = Date.now();
     if (state.session.mode === "mock") {
@@ -3980,6 +4247,116 @@ button:disabled {
     `;
   }
 
+  function overrideResultsPartA(itemIdx) {
+    if (!state.session) return;
+    const item = state.session.items[itemIdx];
+    if (!item || item.partAPoints >= 0.5) return;
+    item.partAPoints = 0.5;
+    item.partAOverride = true;
+    syncStationOutcome(item);
+    if (state.session.mode === "mock" && state.mockHistory.length) {
+      state.mockHistory[0].score = computeSessionScore(state.session).earned;
+      persistState();
+    }
+    showToast("تم احتساب إجابة الجزء A صحيحة (+0.5)");
+    render();
+  }
+
+  function overrideResultsPartB(itemIdx, fieldIdx) {
+    if (!state.session) return;
+    const item = state.session.items[itemIdx];
+    if (!item) return;
+    const fld = (item.station.part_b_fields || [])[fieldIdx];
+    const r = item.partBResults && item.partBResults[fieldIdx];
+    if (!fld || !r || r.ok) return;
+    r.ok = true;
+    r.override = true;
+    r.duplicateWarn = false;
+    item.partBPoints =
+      Math.round(
+        item.station.part_b_fields.reduce(
+          (acc, f, i) => acc + (item.partBResults[i] && item.partBResults[i].ok ? f.weight : 0),
+          0
+        ) * 100
+      ) / 100;
+    syncStationOutcome(item);
+    if (state.session.mode === "mock" && state.mockHistory.length) {
+      state.mockHistory[0].score = computeSessionScore(state.session).earned;
+      persistState();
+    }
+    showToast(`تم احتساب الخانة صحيحة (+${fld.weight})`);
+    render();
+  }
+
+  function renderMockSetup() {
+    const isHall = state.mockStyle === "hall";
+    const isTimed = state.mockStyle === "timed";
+    return `
+      <div class="view-fade" style="display:flex;flex-direction:column;gap:16px;">
+        <section class="card mock-setup-card">
+          <div class="mock-duration-banner" id="mock-duration-notice">
+            <span class="mock-duration-main">⏱️ مدة الاختبار: 20 دقيقة</span>
+            <span class="mock-duration-sub">10 محطات عشوائية مطابقة لورقة القسم (2 عظام، 5 عضلات، 1 شريان، 1 عصب، 1 ثقب جمجمة)</span>
+          </div>
+
+          <h2 class="section-heading" style="margin-bottom:4px;">اختر أسلوب محاكاة الاختبار</h2>
+          <p class="explorer-scope-note" style="margin-bottom:14px;">حدّد النمط المناسب ثم اضغط «تأكيد وبدء الاختبار» ليبدأ مؤقت الـ 20 دقيقة فوراً.</p>
+
+          <div class="mock-setup-grid" role="radiogroup" aria-label="أسلوب محاكاة الاختبار">
+            <button
+              type="button"
+              class="mock-opt-card ${isHall ? "selected" : ""}"
+              id="opt-mock-hall"
+              data-action="select-mock-style"
+              data-style="hall"
+              role="radio"
+              aria-checked="${isHall ? "true" : "false"}"
+            >
+              <div class="mock-opt-head">
+                <div class="mock-opt-title-wrap">
+                  <span class="mock-opt-radio ${isHall ? "checked" : ""}" aria-hidden="true"></span>
+                  <span class="mock-opt-title">كأنك فالقاعة</span>
+                </div>
+                <span class="badge cat">محاكاة حقيقية 100%</span>
+              </div>
+              <p class="mock-opt-desc">
+                بدون إظهار الإجابات النموذجية وبدون تصحيح فوري وبدون تلميحات أو بطاقة مراجعة أثناء الحل؛ تكتب إجابات <bdi dir="ltr">Part A</bdi> و<bdi dir="ltr">Part B</bdi> وتنتقل للمحطة التالية حتى نهاية الاختبار أو انتهاء الـ 20 دقيقة، ثم يظهر التقرير النهائي الكامل مع تحديث الإنجاز وبنك الأخطاء.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              class="mock-opt-card ${isTimed ? "selected" : ""}"
+              id="opt-mock-timed"
+              data-action="select-mock-style"
+              data-style="timed"
+              role="radio"
+              aria-checked="${isTimed ? "true" : "false"}"
+            >
+              <div class="mock-opt-head">
+                <div class="mock-opt-title-wrap">
+                  <span class="mock-opt-radio ${isTimed ? "checked" : ""}" aria-hidden="true"></span>
+                  <span class="mock-opt-title">تدريب بمؤقت</span>
+                </div>
+                <span class="badge">تصحيح فوري + تلميحات</span>
+              </div>
+              <p class="mock-opt-desc">
+                نفس وضع محاكاة الاختبار الحالي بمؤقت 20 دقيقة مع التصحيح الفوري والتلميحات وكشف الإجابة بعد كل محطة، مع احتساب الإنجاز التراكمي وإضافة الأخطاء تلقائياً.
+              </p>
+            </button>
+          </div>
+
+          <div class="mock-setup-actions">
+            <button type="button" class="btn-primary" id="btn-confirm-start-mock" data-action="confirm-start-mock" style="width:100%;min-height:48px;font-size:0.96rem;">
+              <span>تأكيد وبدء الاختبار</span>
+              ${ICONS.arrowLeft}
+            </button>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
   function renderSession() {
     const sess = state.session;
     const item = sess.items[sess.index];
@@ -4025,8 +4402,10 @@ button:disabled {
       `;
     }
 
-    // Independent Collapsible Review Card (Muscle / Artery / Nerve — closed by default, verbatim PDF rows only!)
-    const reviewRows = Array.isArray(st.review_card)
+    const isExamHall = Boolean(sess.examHall);
+
+    // Independent Collapsible Review Card (hidden during Exam Hall mode!)
+    const reviewRows = !isExamHall && Array.isArray(st.review_card)
       ? st.review_card.filter((r) => r && r.label && r.text && String(r.text).trim() !== "")
       : [];
     let reviewCardHtml = "";
@@ -4048,6 +4427,136 @@ button:disabled {
                </div>`
             : ""
         }
+      `;
+    }
+
+    // Exam Hall Mode: No hints, no review card, no immediate grading — clean unified Part A + Part B sheet!
+    if (isExamHall) {
+      const fields = st.part_b_fields || [];
+      const twoCol = fields.length === 2 ? "two-col" : "";
+      const phA = st.category === "Bone" ? "Type bone name & side..." : "Type structure name...";
+      const isLast = sess.index === total - 1;
+      const boneWarnHall =
+        st.category === "Bone"
+          ? `<div class="trap-callout" id="bone-part-b-warning" dir="rtl" style="margin-bottom:10px;padding:10px 12px;">
+               <div class="trap-body" style="font-size:0.84rem;line-height:1.6;">
+                 ${formatBidi("تنبيه: العظمة تحتوي على عدة Landmarks ولا يُضمن أي Landmark يُسأل في الاختبار — راجع أسماء الـ Landmarks وتحديد الجهة (Right/Left) في الجواب النموذجي والملاحظات.")}
+               </div>
+             </div>`
+          : "";
+
+      return `
+        <div class="view-fade workstation-grid">
+          <div class="specimen-col">
+            <section class="card specimen-card">
+              <div class="specimen-meta-bar">
+                <div class="badges-cluster">
+                  <span class="badge" dir="ltr">Station ${sess.index + 1}</span>
+                  <span class="badge cat">${CAT_AR[st.category]} • <bdi dir="ltr">${st.category}</bdi></span>
+                  <span class="badge">وضع القاعة</span>
+                </div>
+                <div class="station-actions-cluster">
+                  <button class="flag-btn ${flagged ? "flagged" : ""}" data-action="toggle-current-flag" title="حفظ في مراجعة أخطائي">
+                    ${ICONS.flag}<span>${flagged ? "محفوظة" : "حفظ"}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="specimen-viewport" data-action="zoom-question-image" role="button" tabindex="0" aria-label="تكبير صورة العينة التشريحية">
+                <img id="station-question-img" src="${activeSrc}" alt="Clean anatomical OSPE specimen" />
+                <span class="viewport-zoom-hint">${ICONS.zoom}<span>تكبير</span></span>
+              </div>
+
+              <div class="view-switch-row">
+                <span class="view-source-note">${sourceCaption}</span>
+                ${
+                  hasCadaver && hasAtlas
+                    ? `<div class="view-seg" role="group" aria-label="تبديل عرض المشرحة والأطلس">
+                         <button class="view-seg-btn ${item.activeImageView === "cadaver" ? "active" : ""}" id="btn-view-cadaver" data-action="set-img-view" data-view="cadaver">المشرحة</button>
+                         <button class="view-seg-btn ${item.activeImageView === "atlas" ? "active" : ""}" id="btn-view-atlas" data-action="set-img-view" data-view="atlas">الأطلس</button>
+                       </div>`
+                    : `<span class="badge" style="font-size:0.72rem;">${hasCadaver ? "المشرحة" : "الأطلس"}</span>`
+                }
+              </div>
+            </section>
+          </div>
+
+          <form class="assessment-col" id="form-exam-hall" data-form="exam-hall" autocomplete="off">
+            <section class="card step-card" id="part-a-card">
+              <div class="step-top">
+                <span class="step-label">Part A</span>
+                <span class="step-weight">0.5 pt</span>
+              </div>
+              <p class="step-prompt">${escHtml(partAPrompt)}</p>
+              <input
+                type="text"
+                class="written-input"
+                id="input-part-a"
+                dir="ltr"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="${escHtml(phA)}"
+                value="${escHtml(item.partAInput)}"
+              />
+            </section>
+
+            <section class="card step-card" id="part-b-card">
+              <div class="step-top">
+                <span class="step-label">Part B</span>
+                <span class="step-weight">0.5 pt</span>
+              </div>
+              <p class="step-prompt">B) ${escHtml(st.part_b_question)}</p>
+              ${boneWarnHall}
+              <div class="written-split ${twoCol}">
+                ${fields
+                  .map(
+                    (fld, idx) => `
+                      <div class="field-group">
+                        <div class="field-label-row">
+                          <label class="field-label" for="input-part-b-${idx}" dir="ltr">${escHtml(fld.label)}</label>
+                          <span class="field-pts" dir="ltr">${fld.weight} pt</span>
+                        </div>
+                        <input
+                          type="text"
+                          class="written-input"
+                          id="input-part-b-${idx}"
+                          dir="ltr"
+                          autocorrect="off"
+                          autocapitalize="off"
+                          spellcheck="false"
+                          placeholder="${escHtml(getSafePartBPlaceholder(fld))}"
+                          value="${escHtml(item.partBInputs[idx] || "")}"
+                        />
+                      </div>
+                    `
+                  )
+                  .join("")}
+              </div>
+            </section>
+
+            <div class="hall-nav-bar">
+              ${
+                sess.index > 0
+                  ? `<button type="button" class="btn-secondary" id="btn-hall-prev" data-action="hall-prev">
+                       <span>المحطة السابقة</span>
+                     </button>`
+                  : ""
+              }
+              <button type="submit" class="btn-primary" id="btn-hall-next" style="flex:1;">
+                <span>${isLast ? "تسليم الاختبار وعرض النتيجة" : "المحطة التالية"}</span>
+                ${ICONS.arrowLeft}
+              </button>
+            </div>
+            ${
+              !isLast
+                ? `<button type="button" class="btn-secondary" id="btn-hall-finish-now" data-action="hall-finish-now" style="width:100%;min-height:38px;font-size:0.82rem;color:var(--text-2);">
+                     إنهاء وتسليم الاختبار الآن (${sess.index + 1} / ${total})
+                   </button>`
+                : ""
+            }
+          </form>
+        </div>
       `;
     }
 
@@ -4322,25 +4831,57 @@ button:disabled {
         </section>
 
         <section class="card explorer-card">
-          <div class="section-bar"><h3 class="section-heading">تفصيل المحطات (${sess.items.length})</h3></div>
-          <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="section-bar"><h3 class="section-heading">تفصيل المحطات ومراجعة الإجابات (${sess.items.length})</h3></div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
             ${sess.items
               .map((it, idx) => {
                 const pts = getItemPoints(it);
                 const cls = pts >= 0.99 ? "full" : pts > 0 ? "half" : "zero";
+                const aOk = it.partAPoints >= 0.5;
+                const fields = it.station.part_b_fields || [];
+                const detailHtml = sess.examHall
+                  ? `<div class="hall-review-details">
+                       <div class="hall-ans-row ${aOk ? "ok" : "err"}">
+                         <div class="hall-ans-head">
+                           <span><strong>Part A:</strong> ${aOk ? `${ICONS.check} (+0.5)` : `${ICONS.cross} (0.0)`}${it.partAOverride ? " — معتمدة" : ""}</span>
+                           ${!aOk ? `<button type="button" class="override-btn" data-action="results-override-a" data-idx="${idx}">احتسبها صح ✓</button>` : ""}
+                         </div>
+                         <div class="hall-ans-line"><span>إجابتك:</span> <bdi dir="ltr">${escHtml(it.partAInput || "—")}</bdi></div>
+                         <div class="hall-ans-line"><span>النموذجية:</span> <bdi dir="ltr"><strong>${escHtml(it.station.title)}</strong></bdi></div>
+                       </div>
+                       ${fields
+                         .map((fld, fIdx) => {
+                           const r = (it.partBResults && it.partBResults[fIdx]) || { ok: false, override: false };
+                           return `
+                             <div class="hall-ans-row ${r.ok ? "ok" : "err"}">
+                               <div class="hall-ans-head">
+                                 <span><strong>${escHtml(fld.label)}:</strong> ${r.ok ? `${ICONS.check} (+${fld.weight})` : `${ICONS.cross} (0)`}${r.override ? " — معتمدة" : ""}</span>
+                                 ${!r.ok ? `<button type="button" class="override-btn" data-action="results-override-b" data-idx="${idx}" data-bidx="${fIdx}">احتسبها صح ✓</button>` : ""}
+                               </div>
+                               <div class="hall-ans-line"><span>إجابتك:</span> <bdi dir="ltr">${escHtml((it.partBInputs && it.partBInputs[fIdx]) || "—")}</bdi></div>
+                               <div class="hall-ans-line"><span>النموذجية:</span> <bdi dir="ltr"><strong>${escHtml(fld.model)}</strong></bdi></div>
+                             </div>
+                           `;
+                         })
+                         .join("")}
+                     </div>`
+                  : "";
                 return `
-                  <div class="review-row">
-                    <div style="min-width:0;">
-                      <div style="font-family:var(--font-en);direction:ltr;text-align:left;font-weight:700;font-size:0.86rem;">
-                        Station ${idx + 1}: ${escHtml(it.station.title)}
+                  <div class="review-row ${sess.examHall ? "review-row-col" : ""}">
+                    <div class="review-row-head">
+                      <div style="min-width:0;">
+                        <div style="font-family:var(--font-en);direction:ltr;text-align:left;font-weight:700;font-size:0.86rem;">
+                          Station ${idx + 1}: ${escHtml(it.station.title)}
+                        </div>
+                        <div style="font-size:0.74rem;color:var(--text-3);display:flex;gap:8px;flex-wrap:wrap;">
+                          <span>${CAT_AR[it.station.category]} (<bdi dir="ltr">${it.station.category}</bdi>)</span>
+                          <span dir="ltr">Ref: Station #${it.station.base_id} — p. ${it.station.page}</span>
+                          <span dir="ltr">A: ${fmtPts(it.partAPoints)} | B: ${fmtPts(it.partBPoints)}</span>
+                        </div>
                       </div>
-                      <div style="font-size:0.74rem;color:var(--text-3);display:flex;gap:8px;flex-wrap:wrap;">
-                        <span>${CAT_AR[it.station.category]} (<bdi dir="ltr">${it.station.category}</bdi>)</span>
-                        <span dir="ltr">Ref: Station #${it.station.base_id} — p. ${it.station.page}</span>
-                        <span dir="ltr">A: ${fmtPts(it.partAPoints)} | B: ${fmtPts(it.partBPoints)}</span>
-                      </div>
+                      <span class="score-tag ${cls}" dir="ltr">${fmtPts(pts)}</span>
                     </div>
-                    <span class="score-tag ${cls}" dir="ltr">${fmtPts(pts)}</span>
+                    ${detailHtml}
                   </div>
                 `;
               })
@@ -4358,6 +4899,7 @@ button:disabled {
 
     let body = "";
     if (state.view === "home") body = renderHome();
+    else if (state.view === "mock-setup") body = renderMockSetup();
     else if (state.view === "explorer") body = renderExplorer();
     else if (state.view === "shared") body = renderSharedHub();
     else if (state.view === "session") body = renderSession();
@@ -4402,6 +4944,18 @@ button:disabled {
     const which = form.getAttribute("data-form");
     if (which === "part-a") submitPartAWritten();
     else if (which === "part-b") submitPartBWritten();
+    else if (which === "exam-hall") {
+      if (!state.session || !state.session.examHall) return;
+      saveCurrentHallInputs();
+      if (state.session.index < state.session.items.length - 1) {
+        state.session.index += 1;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        render();
+        focusFirstInput();
+      } else {
+        finishSession();
+      }
+    }
   });
 
   document.addEventListener("click", (e) => {
@@ -4445,14 +4999,65 @@ button:disabled {
       }
 
       case "start-mock": {
+        clearSessionTimer();
+        clearConfirmArm();
+        state.view = "mock-setup";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        render();
+        break;
+      }
+
+      case "select-mock-style": {
+        const st = target.getAttribute("data-style");
+        if (st === "hall" || st === "timed") {
+          state.mockStyle = st;
+          render();
+        }
+        break;
+      }
+
+      case "confirm-start-mock": {
         const mockList = drawMockExamStations();
+        const isHall = state.mockStyle === "hall";
         startSession({
           mode: "mock",
+          examHall: isHall,
           tracksProgress: true,
-          title: "محاكاة الاختبار (10 محطات — 20 دقيقة)",
+          title: isHall
+            ? "محاكاة الاختبار — كأنك فالقاعة (20 دقيقة)"
+            : "محاكاة الاختبار — تدريب بمؤقت (20 دقيقة)",
           stations: mockList,
           timedSeconds: 20 * 60
         });
+        break;
+      }
+
+      case "hall-prev": {
+        if (!state.session || !state.session.examHall || state.session.index <= 0) break;
+        saveCurrentHallInputs();
+        state.session.index -= 1;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        render();
+        focusFirstInput();
+        break;
+      }
+
+      case "hall-finish-now": {
+        if (!state.session || !state.session.examHall) break;
+        finishSession();
+        break;
+      }
+
+      case "results-override-a": {
+        overrideResultsPartA(Number(target.getAttribute("data-idx")));
+        break;
+      }
+
+      case "results-override-b": {
+        overrideResultsPartB(
+          Number(target.getAttribute("data-idx")),
+          Number(target.getAttribute("data-bidx"))
+        );
         break;
       }
 
