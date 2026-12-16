@@ -3293,6 +3293,8 @@ button:disabled {
     const lb = document.getElementById("image-lightbox");
     if (!lb || lb.dataset.bound === "1") return;
     lb.dataset.bound = "1";
+    // Remove container data-action so clicks on #lightbox-img don't bubble to global close-lightbox handler
+    lb.removeAttribute("data-action");
 
     const inner = lb.querySelector(".lightbox-inner");
     const closeBtn = lb.querySelector(".lightbox-close");
