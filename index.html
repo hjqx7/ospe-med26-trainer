@@ -2976,6 +2976,8 @@ button:disabled {
       partAState: "pending", // 'pending' | 'answered'
       partBState: "locked",  // 'locked' | 'pending' | 'answered'
       partAInput: "",
+      partAAttempts: 0,
+      partARetryBanner: false,
       partAOverride: false,
       partABoneSideMissing: false,
       partAPoints: 0,
@@ -3112,6 +3114,33 @@ button:disabled {
   // ---------------------------------------------------------------------------
   // 9. Essay Answer Grading, Overrides & Two-Click Inline Confirm (تجاهلها / طز)
   // ---------------------------------------------------------------------------
+  function finalizePartAFail(item) {
+    item.partAPoints = 0;
+    item.partABoneSideMissing = false;
+    item.partARetryBanner = false;
+    item.partAState = "answered";
+    item.partBState = "pending";
+    if (state.session && state.session.tracksProgress !== false) {
+      const sid = item.station.id;
+      if (!isMistake(sid) && !isIgnored(sid)) {
+        addMistakeAuto(sid);
+        item.autoAddedMistake = true;
+      }
+    }
+    render();
+    scrollToEl("part-b-card");
+    focusFirstInput();
+  }
+
+  function revealPartAFail() {
+    if (!state.session) return;
+    const item = state.session.items[state.session.index];
+    if (!item || item.partAState === "answered") return;
+    const inputEl = document.getElementById("input-part-a");
+    if (inputEl) item.partAInput = inputEl.value.trim();
+    finalizePartAFail(item);
+  }
+
   function submitPartAWritten() {
     const item = state.session.items[state.session.index];
     if (item.partAState === "answered") return;
@@ -3123,17 +3152,40 @@ button:disabled {
     const res = WrittenGrader.grade(val, item.station.part_a_accepted || [item.station.title], {
       isBonePartA: isBone
     });
-    item.partAPoints = res.ok ? 0.5 : 0;
-    item.partABoneSideMissing =
-      isBone &&
-      res.ok &&
-      !/\b(right|left|rt|lt)\b/i.test(val) &&
-      Boolean(item.station.side_clue);
-    item.partAState = "answered";
-    item.partBState = "pending";
-    render();
-    scrollToEl("part-b-card");
-    focusFirstInput();
+
+    if (res.ok) {
+      item.partAPoints = 0.5;
+      item.partABoneSideMissing =
+        isBone &&
+        !/\b(right|left|rt|lt)\b/i.test(val) &&
+        Boolean(item.station.side_clue);
+      item.partARetryBanner = false;
+      item.partAState = "answered";
+      item.partBState = "pending";
+      render();
+      scrollToEl("part-b-card");
+      focusFirstInput();
+      return;
+    }
+
+    // 1st wrong attempt -> allow a 2nd attempt without revealing Model Answer or Review Card!
+    if (item.partAAttempts < 1) {
+      item.partAAttempts = 1;
+      item.partARetryBanner = true;
+      item.reviewOpen = false;
+      render();
+      setTimeout(() => {
+        const el = document.getElementById("input-part-a");
+        if (el) {
+          el.focus({ preventScroll: true });
+          el.select();
+        }
+      }, 40);
+      return;
+    }
+
+    // 2nd wrong attempt -> reveal Model Answer, unlock Part B, and add to Mistakes Bank
+    finalizePartAFail(item);
   }
 
   function submitPartBWritten() {
@@ -3800,9 +3852,17 @@ button:disabled {
 
     if (!isDone) {
       const ph = st.category === "Bone" ? "Type bone name & side..." : "Type structure name...";
+      const retryBannerHtml = item.partARetryBanner
+        ? `<div class="field-feedback err" id="part-a-retry-alert" role="alert" style="margin-bottom:8px;">
+             <div class="fb-top">
+               <span class="fb-status">${ICONS.cross} إجابة خاطئة — حاول مرة ثانية</span>
+             </div>
+           </div>`
+        : "";
       return `
+        ${retryBannerHtml}
         <form class="written-form" id="form-part-a" data-form="part-a" autocomplete="off">
-          <div class="written-row-inline">
+          <div class="written-row-inline" style="flex-wrap:wrap;">
             <input
               type="text"
               class="written-input"
@@ -3811,12 +3871,20 @@ button:disabled {
               autocorrect="off"
               autocapitalize="off"
               spellcheck="false"
+              style="min-width:170px;"
               placeholder="${escHtml(ph)}"
               value="${escHtml(item.partAInput)}"
             />
             <button type="submit" class="btn-primary" id="btn-submit-a" style="min-height:44px;padding:0 18px;white-space:nowrap;">
               تحقق
             </button>
+            ${
+              item.partARetryBanner
+                ? `<button type="button" class="btn-secondary" id="btn-reveal-part-a" data-action="reveal-part-a" style="min-height:44px;padding:0 14px;white-space:nowrap;">
+                     اكشف الإجابة
+                   </button>`
+                : ""
+            }
           </div>
         </form>
       `;
@@ -4563,6 +4631,10 @@ button:disabled {
 
       case "override-a":
         overridePartACorrect();
+        break;
+
+      case "reveal-part-a":
+        revealPartAFail();
         break;
 
       case "override-b":
