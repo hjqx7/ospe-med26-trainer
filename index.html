@@ -2878,7 +2878,7 @@ button:disabled {
         if (cat === "Bone" && MOCK_EXCLUDED_BONE_BASE_IDS.has(s.base_id)) return false;
         return true;
       });
-      // Prefer non-ignored stations; fallback to full eligible pool only if needed to complete 10 slots
+      // Include ALL eligible stations (including previously mastered/completed ones), excluding ignored only
       const nonIgnored = shuffle(eligible.filter((s) => !isIgnored(s.id)));
       const ignoredFallback = shuffle(eligible.filter((s) => isIgnored(s.id)));
       const cands = nonIgnored.concat(ignoredFallback);
@@ -2922,7 +2922,8 @@ button:disabled {
   }
 
   function syncStationOutcome(item) {
-    // Explicitly exclude specific Chapter/Category filtered sections & Mock Exam from cumulative auto-save!
+    // Exclude specific Chapter/Category filtered sections from cumulative auto-save;
+    // Mock Exam, GOAT, All-92, and Mistakes Bank all track mastery & mistakes!
     if (!state.session || state.session.tracksProgress === false) {
       return;
     }
@@ -4379,7 +4380,7 @@ button:disabled {
         const mockList = drawMockExamStations();
         startSession({
           mode: "mock",
-          tracksProgress: false,
+          tracksProgress: true,
           title: "محاكاة الاختبار (10 محطات — 20 دقيقة)",
           stations: mockList,
           timedSeconds: 20 * 60
