@@ -2061,13 +2061,15 @@ button:disabled {
 .lightbox {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 9999;
   background: rgba(15, 17, 21, 0.88);
   display: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  pointer-events: auto;
+  touch-action: manipulation;
 }
 
 .lightbox.open {
@@ -2076,6 +2078,8 @@ button:disabled {
 }
 
 .lightbox-inner {
+  position: relative;
+  z-index: 10000;
   max-width: 980px;
   width: 100%;
   max-height: 90vh;
@@ -2086,15 +2090,20 @@ button:disabled {
 }
 
 .lightbox-bar {
+  position: relative;
+  z-index: 10001;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   color: #F3F4F6;
+  pointer-events: auto;
 }
 
 .lightbox-img {
+  position: relative;
+  z-index: 10000;
   max-width: 100%;
   max-height: 78vh;
   border-radius: var(--radius-lg);
@@ -2103,13 +2112,29 @@ button:disabled {
 }
 
 .lightbox-close {
-  height: 36px;
-  padding: 0 14px;
+  position: relative;
+  z-index: 10002;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   color: #FFFFFF;
-  font-size: 0.84rem;
+  font-size: 0.88rem;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  flex-shrink: 0;
+}
+
+.lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .toast {
@@ -3253,6 +3278,7 @@ button:disabled {
     img.src = src;
     if (cap) cap.textContent = caption || "";
     lb.classList.add("open");
+    document.body.style.overflow = "hidden";
   }
 
   function closeLightbox() {
@@ -3260,6 +3286,43 @@ button:disabled {
     const img = document.getElementById("lightbox-img");
     if (lb) lb.classList.remove("open");
     if (img) img.removeAttribute("src");
+    document.body.style.overflow = "";
+  }
+
+  function initLightbox() {
+    const lb = document.getElementById("image-lightbox");
+    if (!lb || lb.dataset.bound === "1") return;
+    lb.dataset.bound = "1";
+
+    const inner = lb.querySelector(".lightbox-inner");
+    const closeBtn = lb.querySelector(".lightbox-close");
+    if (inner) {
+      inner.removeAttribute("onclick");
+      inner.onclick = null;
+    }
+
+    const handleClose = (ev) => {
+      if (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+      closeLightbox();
+    };
+
+    if (closeBtn) {
+      closeBtn.setAttribute("type", "button");
+      closeBtn.id = "btn-lightbox-close";
+      closeBtn.addEventListener("click", handleClose);
+      closeBtn.addEventListener("touchend", handleClose, { passive: false });
+    }
+
+    const handleBackdrop = (ev) => {
+      if (ev.target === lb || (inner && ev.target === inner)) {
+        handleClose(ev);
+      }
+    };
+    lb.addEventListener("click", handleBackdrop);
+    lb.addEventListener("touchend", handleBackdrop, { passive: false });
   }
 
   // ---------------------------------------------------------------------------
@@ -4571,7 +4634,13 @@ button:disabled {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeLightbox();
+    if (e.key === "Escape") {
+      const lb = document.getElementById("image-lightbox");
+      if (lb && lb.classList.contains("open")) {
+        e.preventDefault();
+        closeLightbox();
+      }
+    }
   });
 
   window.__OSPE_DEBUG__ = {
@@ -4582,6 +4651,7 @@ button:disabled {
     grade: WrittenGrader.grade
   };
 
+  initLightbox();
   render();
 })();
 
